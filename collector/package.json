@@ -43,19 +43,19 @@
     "access": "public"
   },
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "3.1162.0",
-    "@aws-sdk/client-sqs": "3.1164.0",
-    "@aws-sdk/lib-dynamodb": "3.1162.0",
+    "@aws-sdk/client-dynamodb": "3.1180.0",
+    "@aws-sdk/client-sqs": "3.1180.0",
+    "@aws-sdk/lib-dynamodb": "3.1180.0",
     "@clearideas/consent-analytics-server": "file:../server",
-    "@redis/client": "6.3.1",
-    "mongodb": "7.8.0",
-    "mysql2": "3.24.5",
+    "@redis/client": "6.4.0",
+    "mongodb": "7.9.1",
+    "mysql2": "3.25.0",
     "pg": "8.23.1"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
     "@types/pg": "8.23.1",
     "typescript": "6.0.3",
-    "vitest": "5.1.0"
+    "vitest": "5.1.2"
   }
 }
