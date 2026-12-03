@@ -1,7 +1,7 @@
 # The standalone collector. Build from the repository root:
 #   docker build -f collector/Dockerfile -t consent-analytics-collector .
 # Configure with environment variables (collector/README.md). Defaults: SQLite in /data.
-FROM node:24-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /app
 COPY server/package.json server/package-lock.json server/
 RUN cd server && npm ci --ignore-scripts --no-audit --no-fund
@@ -13,7 +13,7 @@ RUN cd collector && npm ci --ignore-scripts --no-audit --no-fund
 COPY collector/ collector/
 RUN cd collector && npm run build && npm prune --omit=dev
 
-FROM node:24-alpine
+FROM node:25-alpine
 WORKDIR /app
 # The server library has no dependencies: its manifest, dist and notices are all it needs.
 COPY --from=build /app/server/package.json /app/server/LICENSE /app/server/THIRD_PARTY_NOTICES.md server/
