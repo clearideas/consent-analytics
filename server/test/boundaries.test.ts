@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 
-import ts from 'typescript'
+import ts from '@typescript/compiler-api'
 import { expect, it } from 'vitest'
 
 const srcDir = resolve(import.meta.dirname, '..', 'src')
