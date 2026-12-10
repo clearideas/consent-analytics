@@ -61,7 +61,7 @@ services:
     volumes:
       - mongodb-data:/data/db
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     profiles: [queued]
     command: ['redis-server', '--appendonly', 'yes']
     volumes:
