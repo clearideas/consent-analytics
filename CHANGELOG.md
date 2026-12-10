@@ -3,7 +3,7 @@
 ## 0.2.1 — December 9, 2026
 
 ### Security
-- Updated minimatch and Terser in the browser build, Mongoose in the server tests, and security-sensitive dependencies in the documentation site and the Nuxt, Astro, and SvelteKit examples.
+- Updated minimatch, Terser, and cross-spawn in the browser build, Mongoose in the server tests, and security-sensitive dependencies in the documentation site and the Nuxt, Astro, Angular, and SvelteKit examples.
 
 ## 0.2.0 — November 18, 2026
 
