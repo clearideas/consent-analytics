@@ -103,7 +103,7 @@
     "@aws-sdk/lib-dynamodb": "3.1162.0",
     "@redis/client": "6.3.1",
     "@types/express": "5.0.6",
-    "@types/node": "24.19.2",
+    "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
     "@upstash/redis": "1.39.0",
     "@vitest/coverage-v8": "5.1.0",
