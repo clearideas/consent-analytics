@@ -23,3 +23,5 @@ npm run test:examples       # Playwright; EXAMPLES=next,vue to run some
 ```
 
 Each app has its own lockfile; the library is installed from the packed tarball, exactly as users get it. Dependencies are installed with `--ignore-scripts`.
+
+The Nuxt build applies a version-pinned `node-pre-gyp` patch for the tar 8 archive API. When upstream supports tar 8, remove the patch, override, and archive regression check together.

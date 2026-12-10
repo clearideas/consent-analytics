@@ -254,6 +254,7 @@ jobs:
           ASTRO_TELEMETRY_DISABLED: '1'
           NG_CLI_ANALYTICS: 'false'
         run: npm run examples:build
+      - run: npm --prefix examples/nuxt run test:archive
       - run: npm run test:examples
       - name: Upload Playwright report
         if: failure()
