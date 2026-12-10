@@ -1,6 +1,6 @@
 {
   "name": "@clearideas/consent-analytics",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "Consent management and privacy-focused analytics for browser applications",
   "main": "dist/index.cjs",
@@ -154,7 +154,7 @@
     "access": "public"
   },
   "overrides": {
-    "minimatch": "^11.0.5"
+    "minimatch": "^11.0.10"
   },
   "unpkg": "dist/analytics.js",
   "jsdelivr": "dist/analytics.js"
