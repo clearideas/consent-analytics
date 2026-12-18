@@ -56,7 +56,8 @@ services:
       MODE: worker
     depends_on: [mongodb, redis]
   mongodb:
-    image: mongo:9
+    # Keep MONGO_VERSION=8 for existing 8.x volumes until you upgrade the database.
+    image: mongo:${MONGO_VERSION:-9}
     profiles: [queued]
     volumes:
       - mongodb-data:/data/db
