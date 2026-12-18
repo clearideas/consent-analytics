@@ -56,7 +56,7 @@ services:
       MODE: worker
     depends_on: [mongodb, redis]
   mongodb:
-    image: mongo:8
+    image: mongo:9
     profiles: [queued]
     volumes:
       - mongodb-data:/data/db
