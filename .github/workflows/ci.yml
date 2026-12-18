@@ -54,7 +54,7 @@ jobs:
     # Real services for the adapter tests; REQUIRE_SERVICES makes a missing one a failure.
     services:
       mongodb:
-        image: mongo:8
+        image: ${{ matrix.node == 24 && 'mongo:9' || 'mongo:8' }}
         ports:
           - 27017:27017
       redis:
@@ -110,7 +110,7 @@ jobs:
         node: [22, 24]
     services:
       mongodb:
-        image: mongo:8
+        image: ${{ matrix.node == 24 && 'mongo:9' || 'mongo:8' }}
         ports:
           - 27017:27017
       redis:

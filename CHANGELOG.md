@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 — December 18, 2026
+
+- Added the `@clearideas/consent-analytics/statistics` entry point for a local collector, shared domain preferences and application-defined page categories.
+- Added regional basic page counts under a versioned collector policy. A basic count does not enable session analytics or marketing.
+- Patched the private documentation build to Vite 6.4.6 for [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7).
+- Updated dependencies across the examples and services, including Hono 5 in the sample host. The queued Docker Compose example now defaults to MongoDB 9. For existing MongoDB 8 volumes, set `MONGO_VERSION=8` until you complete a supported database upgrade.
+
 ## 0.2.1 — December 9, 2026
 
 ### Security
