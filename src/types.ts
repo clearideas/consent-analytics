@@ -95,6 +95,11 @@ export interface AnalyticsConfig {
 }
 
 export interface ConsentOptions {
+  /** Require a matching collector version. Before a choice, only send isolated
+   * page views if the collector permits limited tracking. Stop on refusal. */
+  measurementPolicy?: string
+  /** Use the regional basic page-count policy and reserve advertising for settings. */
+  regionalStatistics?: boolean
   /**
    * 'simple' (default): one choice, "Accept all" or "Reject non-essential".
    * 'categories': visitors can also choose per category (preferences, statistics,

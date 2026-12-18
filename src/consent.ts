@@ -48,6 +48,11 @@ function isContextFresh(context: { timestamp?: number; expiresAt?: number }): bo
  * covers only the purposes the visitor was told about).
  */
 export function getConsentCategories(config?: AnalyticsConfig): CategoryState {
+  if (
+    config?.consent?.measurementPolicy &&
+    config.consent.measurementPolicy !== getCurrentPolicyVersion()
+  )
+    return { ...UNDECIDED }
   const local = getLocalConsentStatus()
   if (local.consented === null || local.consented === undefined) return { ...UNDECIDED }
 
@@ -191,6 +196,7 @@ export async function setConsent(
 
 // Check if consent is required based on the cached context (GET /v1/context)
 export function isConsentRequired(config?: AnalyticsConfig): boolean {
+  if (config?.consent?.measurementPolicy) return true
   if (typeof window === 'undefined') {
     debugLog(config || { debug: false }, 'Server-side: defaulting to require consent')
     return true

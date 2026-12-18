@@ -1,8 +1,10 @@
 // Core event tracking functionality
 import {
   getConsentCategories,
+  getCurrentPolicyVersion,
   getTrackingWithoutConsent,
   isConsentRequired,
+  isGlobalPrivacyControlEnabled,
   shouldTrackEvent,
 } from './consent'
 import {
@@ -19,7 +21,9 @@ import {
   sanitizeEventUrls,
   sanitizeUrl,
 } from './core'
+import { hasRegionalDisclosure, regionalMode } from './regional-statistics'
 import {
+  getLocalConsentStatus,
   getOrCreateAnonymousSessionId,
   getOrCreateSessionId,
   loadEventQueue,
@@ -64,9 +68,16 @@ function isV1Event(value: unknown): value is AnalyticsEvent {
   )
 }
 
+export function discardPendingMeasurement(): void {
+  eventQueue = []
+  retryQueue.clear()
+  saveEventQueue([])
+}
+
 // Initialize queue from storage (events queued by pre-v1 versions are discarded)
 export function initializeEventQueue(config?: AnalyticsConfig): void {
-  eventQueue = loadEventQueue().filter(isV1Event)
+  eventQueue = config?.consent?.measurementPolicy ? [] : loadEventQueue().filter(isV1Event)
+  if (config?.consent?.measurementPolicy) saveEventQueue([])
   debugLog(config || { debug: false }, 'Event queue initialized', {
     eventCount: eventQueue.length,
   })
@@ -123,10 +134,18 @@ export async function sendBatch(config: AnalyticsConfig): Promise<void> {
       navigator.sendBeacon(url, new Blob([payload], { type: BODY_CONTENT_TYPE }))
 
     if (beaconSent) {
-      debugLog(config, 'Batch sent via sendBeacon', { batchId, bytes: payload.length })
+      debugLog(config, 'Batch sent via sendBeacon', {
+        batchId,
+        bytes: payload.length,
+      })
     } else {
       // sendBeacon unavailable or refused (e.g. quota): deliver with fetch and retries.
-      retryQueue.set(batchId, { payload, attempts: 0, id: batchId, inFlight: false })
+      retryQueue.set(batchId, {
+        payload,
+        attempts: 0,
+        id: batchId,
+        inFlight: false,
+      })
       queuedForFetch = true
     }
   }
@@ -159,7 +178,9 @@ export async function retryFailedEvents(config: AnalyticsConfig): Promise<void> 
       const retryable = response.status === 408 || response.status === 429 || response.status >= 500
       if (response.ok || !retryable) {
         if (!response.ok) {
-          debugLog(config, 'Batch rejected by collector; not retrying', { status: response.status })
+          debugLog(config, 'Batch rejected by collector; not retrying', {
+            status: response.status,
+          })
         }
         retryQueue.delete(id)
       } else {
@@ -270,7 +291,10 @@ export async function trackEvent(
   const requestedName = eventName
   eventName = normalizeEventName(eventName)
   if (eventName !== requestedName) {
-    debugLog(config, 'Event name normalized to match the contract', { requestedName, eventName })
+    debugLog(config, 'Event name normalized to match the contract', {
+      requestedName,
+      eventName,
+    })
   }
   debugLog(config, 'Event tracking started', { eventName, eventProps })
 
@@ -282,11 +306,31 @@ export async function trackEvent(
     providedConsentStatus !== undefined
       ? providedConsentStatus.consented
       : getConsentCategories(config).statistics
+  const measurementPolicy = config.consent?.measurementPolicy
+  if (
+    measurementPolicy &&
+    (measurementPolicy !== getCurrentPolicyVersion() ||
+      statistics === false ||
+      (statistics === null &&
+        (getLocalConsentStatus().consented === false ||
+          eventName !== 'page_view' ||
+          isGlobalPrivacyControlEnabled(config) ||
+          getTrackingWithoutConsent(config) !== 'limited')))
+  )
+    return
+  if (measurementPolicy && config.consent?.regionalStatistics && statistics === null) {
+    const mode = regionalMode(config)
+    if (mode !== 'basic') return
+  }
   const hasExplicitConsent = statistics === true
   const trackingCategory: 'full' | 'limited' =
     hasExplicitConsent || (statistics === null && !consentRequired) ? 'full' : 'limited'
 
-  debugLog(config, 'Consent and tracking info', { statistics, consentRequired, trackingCategory })
+  debugLog(config, 'Consent and tracking info', {
+    statistics,
+    consentRequired,
+    trackingCategory,
+  })
 
   // Some regions allow nothing at all without consent (policy trackingWithoutConsent).
   if (
@@ -300,12 +344,18 @@ export async function trackEvent(
 
   // Without statistics consent only essential and anonymous events are sent.
   if (!shouldTrackEvent(eventName, trackingCategory, config)) {
-    debugLog(config, 'Event not tracked due to tracking rules', { eventName, trackingCategory })
+    debugLog(config, 'Event not tracked due to tracking rules', {
+      eventName,
+      trackingCategory,
+    })
     return
   }
 
   // Create tracking context if not provided
-  const context = trackingContext || createTrackingContext(trackingCategory, hasExplicitConsent)
+  const pending = measurementPolicy && statistics === null
+  const context: TrackingContext = pending
+    ? { sessionId: generateObjectId() }
+    : trackingContext || createTrackingContext(trackingCategory, hasExplicitConsent)
 
   // Generate session ID based on tracking type
   let sessionId = context.sessionId
@@ -367,15 +417,35 @@ export async function trackEvent(
     payload.props = createAnonymousEventData(payload.props)
   }
 
+  if (measurementPolicy) {
+    if (pending) {
+      const { url, path, deviceBucket, viewportBucket } = payload.props
+      payload.props = {
+        url: typeof url === 'string' ? sanitizeUrl(url, { allowQueryParams: [] }) : undefined,
+        path: typeof path === 'string' ? path.split(/[?#]/)[0] : undefined,
+        deviceBucket,
+        viewportBucket,
+        statisticsChoice: 'pending',
+        ...(hasRegionalDisclosure() && { regionalNotice: true }),
+      }
+      delete payload.pageViewId
+    }
+    delete payload.props.measurementGpc
+    delete payload.props.measurementPolicy
+    const gpc = isGlobalPrivacyControlEnabled(config)
+    payload.props = { measurementPolicy, ...(gpc && { measurementGpc: true }), ...payload.props }
+  }
   // Fit the event to the contract's limits so the collector does not reject it.
   payload.props = fitPropsToContract(payload.props)
   if (utf8Length(JSON.stringify(payload)) > MAX_EVENT_BYTES) {
-    debugLog(config, 'Event props too large; sending without props', { eventName })
-    payload.props = { propsTruncated: true }
+    debugLog(config, 'Event props too large; sending without props', {
+      eventName,
+    })
+    payload.props = { propsTruncated: true, ...(measurementPolicy && { measurementPolicy }) }
   }
 
   eventQueue.push(payload)
-  saveEventQueue(eventQueue)
+  if (!measurementPolicy) saveEventQueue(eventQueue)
 
   debugLog(config, 'Event queued', {
     eventName,
