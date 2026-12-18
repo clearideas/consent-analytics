@@ -13,7 +13,7 @@
     "dev": "DEV_MODE=1 DATA_POLICY=balanced node --disable-warning=ExperimentalWarning --watch src/server.ts"
   },
   "dependencies": {
-    "@hono/node-server": "2.1.11",
+    "@hono/node-server": "2.1.13",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "hono": "4.13.23",
