@@ -116,6 +116,15 @@ export default async () => {
   const pluginFiles = await buildScriptPlugins();
   return defineConfig([
   {
+    // Standalone entry for both static ES module hosts and app bundlers.
+    input: "src/statistics.ts",
+    output: [
+      { file: "dist/statistics.mjs", format: "es" },
+      { file: "dist/statistics.cjs", format: "cjs", exports: "named" },
+    ],
+    plugins: [typescript],
+  },
+  {
     input: {
       index: "src/index.ts",
       nuxt: "src/nuxt.ts",

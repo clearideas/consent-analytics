@@ -74,6 +74,7 @@ import { PluginHost } from './plugins/host'
 import { resolvePluginSpecs } from './plugins/registry'
 import type { ConsentState } from './plugins/types'
 import { isCategoryAllowed } from './plugins/types'
+import { regionalMode } from './regional-statistics'
 import {
   clearAttributionDataForGDPR,
   getGeoContext,
@@ -81,7 +82,13 @@ import {
   setDontTrackOwner,
   setGeoContext,
 } from './storage'
-import { flushEvents, initializeEventQueue, stopFlushTimer, trackEvent } from './tracking'
+import {
+  discardPendingMeasurement,
+  flushEvents,
+  initializeEventQueue,
+  stopFlushTimer,
+  trackEvent,
+} from './tracking'
 import type {
   Analytics,
   AnalyticsConfig,
@@ -117,7 +124,12 @@ async function fetchContext(config: AnalyticsConfig): Promise<void> {
   }
 
   const cached = getGeoContext()
-  if (cached?.expiresAt && cached.expiresAt > Date.now()) {
+  if (
+    cached?.expiresAt &&
+    cached.expiresAt > Date.now() &&
+    (!config.consent?.measurementPolicy ||
+      cached.policyVersion === config.consent.measurementPolicy)
+  ) {
     debugLog(config, 'Using cached context')
     return
   }
@@ -196,6 +208,7 @@ function createAnalyticsInternal(config: AnalyticsConfig, adapter: FrameworkAdap
   // unchanged).
   const syncPlugins = (): ConsentState => {
     const state = consentState()
+    if (config.consent?.measurementPolicy && state.gpc) state.categories.marketing = false
     plugins.applyConsent(state)
     gatedScripts?.apply(state)
     return state
@@ -326,9 +339,15 @@ function createAnalyticsInternal(config: AnalyticsConfig, adapter: FrameworkAdap
    */
   // Whether the banner should be on screen (shown and not yet answered).
   let bannerWanted = false
+  let beginConsentedPage: (() => void) | undefined
 
   const decide = async (choices: CategoryChoices, source: 'banner' | 'api') => {
     debugLog(config, 'Consent decision', { choices, source })
+    const previousStatistics = getConsentCategories(config).statistics
+    if (config.consent?.measurementPolicy && isGlobalPrivacyControlEnabled(config)) {
+      choices = { ...choices, marketing: false }
+    }
+    if (config.consent?.measurementPolicy && !choices.statistics) discardPendingMeasurement()
     const recording = setConsentUtil(config, choices, source)
     bannerWanted = false
     hideBanner()
@@ -340,6 +359,12 @@ function createAnalyticsInternal(config: AnalyticsConfig, adapter: FrameworkAdap
       // GDPR: Clear attribution data when consent is withdrawn
       clearAttributionDataForGDPR(config.cookieDomain)
     }
+    if (
+      config.consent?.measurementPolicy &&
+      previousStatistics !== true &&
+      state.categories.statistics === true
+    )
+      beginConsentedPage?.()
     updateManageButton()
     notifyConsentListeners(state)
     await recording
@@ -377,11 +402,21 @@ function createAnalyticsInternal(config: AnalyticsConfig, adapter: FrameworkAdap
         ? document.activeElement
         : null
     hideManageButton()
+    const statisticsOnly = !focus && !!config.consent?.regionalStatistics
+    if (config.consent?.regionalStatistics) {
+      if (focus && isBannerVisible()) hideBanner()
+    }
     bannerWanted = true
     showBanner(
-      bannerOptions,
+      statisticsOnly
+        ? { ...bannerOptions, acceptLabel: 'Allow statistics', rejectLabel: 'Decline' }
+        : bannerOptions,
       {
-        onAccept: () => void decide(allCategories(true), 'banner'),
+        onAccept: () =>
+          void decide(
+            statisticsOnly ? completeChoices({ statistics: true }) : allCategories(true),
+            'banner',
+          ),
         onReject: () => void decide(allCategories(false), 'banner'),
         onSave: choices => void decide(completeChoices(choices), 'banner'),
       },
@@ -389,9 +424,14 @@ function createAnalyticsInternal(config: AnalyticsConfig, adapter: FrameworkAdap
         focus,
         returnFocusTo: opener,
         // Category choices, opened directly when the visitor asked for the settings.
-        categories: categoriesMode
-          ? { offered: offeredCategories, current: getConsentCategories(config), expanded: focus }
-          : undefined,
+        categories:
+          categoriesMode && !statisticsOnly
+            ? {
+                offered: offeredCategories,
+                current: getConsentCategories(config),
+                expanded: focus,
+              }
+            : undefined,
       },
     )
   }
@@ -508,6 +548,12 @@ function createAnalyticsInternal(config: AnalyticsConfig, adapter: FrameworkAdap
       if (pageExitTracked) return
       pageExitTracked = true
 
+      // Hold undecided views in memory until exit. A decision on this page
+      // either starts a fresh consented view or suppresses measurement.
+      if (config.consent?.measurementPolicy && getConsentCategories(config).statistics !== true) {
+        if (getConsentCategories(config).statistics === null) track('page_view', currentPageContext)
+        return
+      }
       const timeSpentSeconds = Math.round((Date.now() - pageStartTime) / 1000)
       track('page_exit', {
         ...currentPageContext,
@@ -534,9 +580,24 @@ function createAnalyticsInternal(config: AnalyticsConfig, adapter: FrameworkAdap
       listen(window, 'pagehide', handlePageHidden)
     }
 
+    if (config.consent?.measurementPolicy) {
+      beginConsentedPage = () => {
+        resetPageState()
+        currentPageContext = getPageContext()
+        trackEventWrapper('page_view', currentPageContext)
+      }
+      cleanup.push(() => {
+        beginConsentedPage = undefined
+      })
+    }
+
+    const startView = () => {
+      if (!config.consent?.measurementPolicy || getConsentCategories(config).statistics === true)
+        trackEventWrapper('page_view', currentPageContext)
+    }
     // Track initial page view
     debugLog(config, 'Sending initial page view', currentPageContext)
-    trackEventWrapper('page_view', currentPageContext)
+    startView()
 
     // Set up route change tracking
     const unsubscribeRouteChange = adapter.onRouteChange((path: string) => {
@@ -552,7 +613,7 @@ function createAnalyticsInternal(config: AnalyticsConfig, adapter: FrameworkAdap
       currentPageContext = nextPageContext
       lastTrackedPage = pageKey(nextPageContext.url)
       debugLog(config, 'Sending route page view', nextPageContext)
-      trackEventWrapper('page_view', nextPageContext)
+      startView()
     })
     cleanup.push(() => unsubscribeRouteChange?.())
 
@@ -970,7 +1031,13 @@ export function initAnalytics(config: AnalyticsConfig, adapter: FrameworkAdapter
     internal.notifyConsentListeners(state)
 
     const undecided = state.required && state.granted === null
-    if (undecided && config.banner !== false && internal.bannerOptions.autoShow) {
+    const mode = regionalMode(config)
+    if (
+      undecided &&
+      (mode === 'ask' || mode === 'standard') &&
+      config.banner !== false &&
+      internal.bannerOptions.autoShow
+    ) {
       analytics.showConsentBanner()
     } else if (window.location.hash === CONSENT_SETTINGS_HASH) {
       // Arrived through a settings link (e.g. clicked before this script had loaded).
