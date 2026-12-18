@@ -43,13 +43,13 @@
     "access": "public"
   },
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "3.1189.0",
-    "@aws-sdk/client-sqs": "3.1189.0",
-    "@aws-sdk/lib-dynamodb": "3.1189.0",
+    "@aws-sdk/client-dynamodb": "3.1190.0",
+    "@aws-sdk/client-sqs": "3.1190.0",
+    "@aws-sdk/lib-dynamodb": "3.1190.0",
     "@clearideas/consent-analytics-server": "file:../server",
     "@redis/client": "6.4.0",
     "mongodb": "7.10.0",
-    "mysql2": "3.26.6",
+    "mysql2": "3.27.0",
     "pg": "8.23.1"
   },
   "devDependencies": {
