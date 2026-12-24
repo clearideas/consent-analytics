@@ -98,9 +98,9 @@
     "check": "npm run generate:check && npm run type-check && npm run test:coverage && npm run build && npm run check:package"
   },
   "devDependencies": {
-    "@aws-sdk/client-dynamodb": "3.1190.0",
-    "@aws-sdk/client-sqs": "3.1190.0",
-    "@aws-sdk/lib-dynamodb": "3.1190.0",
+    "@aws-sdk/client-dynamodb": "3.1194.0",
+    "@aws-sdk/client-sqs": "3.1194.0",
+    "@aws-sdk/lib-dynamodb": "3.1194.0",
     "@redis/client": "6.4.0",
     "@types/express": "5.0.6",
     "@types/node": "26.6.12",
@@ -114,11 +114,11 @@
     "express": "5.3.0",
     "express4": "npm:express@4.22.3",
     "ioredis": "6.2.0",
-    "mongodb": "7.10.0",
+    "mongodb": "7.10.1",
     "mongoose": "9.13.6",
     "mysql2": "3.27.0",
     "pg": "8.23.1",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vitest": "5.1.2",
     "yaml": "2.9.1"
   },
